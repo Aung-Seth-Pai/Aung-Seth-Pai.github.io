@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(function(){var t;try{t=localStorage.getItem("theme")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})();</script>
+  <link rel="stylesheet" href="../../assets/css/theme.css">
+  <title>E-commerce analytics pipeline | Aung Seth Pai</title>
+  <meta name="description" content="A pipeline that turns a shop's constantly changing order data into sales numbers you can trust, from raw data to dashboard.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../assets/css/site.css">
+  <style>
+    .proj-intro { padding-top: 3.5rem; }
+    .proj-kind { font-family: var(--sans); color: var(--muted); margin: 0 0 .5rem; }
+    .prose { max-width: var(--measure); }
+    .prose p { margin: 0 0 1rem; }
+
+    .dash-frame { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+    .dash-frame iframe { display: block; width: 100%; height: min(88vh, 980px); min-height: 640px; border: 0; }
+    .dash-open { display: none; align-items: center; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 1.25rem 1.4rem; font-family: var(--sans); }
+    .dash-open p { margin: 0; color: var(--muted); }
+    .no-embed .dash-frame { display: none; }
+    .no-embed .dash-open { display: flex; }
+    .no-embed .dash-link { display: none; }
+    .dash-open .small-only { display: none; }
+    .dash-link { margin: .9rem 0 0; font-family: var(--sans); font-size: .95rem; }
+    .pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; margin-top: 1.25rem; }
+    .pages h4 { font-family: var(--sans); font-size: 1rem; font-weight: 600; margin: 0 0 .35rem; }
+    .pages p { margin: 0; }
+
+    .flow { padding-left: 1.4rem; max-width: 44rem; margin: 0; }
+    .flow li { margin-bottom: .7rem; }
+    .flow li::marker { font-family: var(--sans); font-weight: 650; color: var(--cobalt); }
+    .flow b { font-family: var(--sans); font-weight: 600; }
+
+    .explorer { margin-top: 2.5rem; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 1.5rem 1.6rem; font-family: var(--sans); }
+    .ex-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+    .ex-head h3 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+    .tag { font-size: .78rem; color: var(--flag); border: 1px solid var(--flag); border-radius: 3px; padding: .05rem .45rem; }
+    .ex-text { font-family: var(--serif); margin: .5rem 0 1.25rem; max-width: 46rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; margin-bottom: 1rem; }
+    .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
+    .seg button { font: inherit; font-size: .9rem; border: 0; background: var(--paper); color: var(--muted); padding: .45rem .9rem; cursor: pointer; }
+    .seg button + button { border-left: 1px solid var(--rule); }
+    .seg button[aria-pressed="true"] { background: var(--cobalt); color: var(--on-accent); }
+    .asof { display: flex; align-items: center; gap: .7rem; font-size: .9rem; color: var(--muted); }
+    .asof input { width: 12rem; accent-color: var(--cobalt); }
+    .asof output { font-family: var(--mono); font-size: .85rem; color: var(--ink); min-width: 7.5rem; }
+    .play { font: inherit; font-size: .9rem; border: 1px solid var(--cobalt); color: var(--cobalt); background: var(--card); border-radius: 3px; padding: .35rem .8rem; cursor: pointer; }
+    svg.bars { width: 100%; height: auto; display: block; }
+    svg.bars text { font-family: var(--sans); font-size: 11px; fill: var(--muted); }
+    .legend { display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: .82rem; color: var(--muted); margin-top: .4rem; }
+    .legend i { display: inline-block; width: .9rem; height: .6rem; vertical-align: middle; margin-right: .35rem; }
+    .note { margin: 1rem 0 0; padding: .8rem 1rem; border-left: 3px solid var(--cobalt); background: var(--paper); font-family: var(--serif); }
+
+    /* For technical readers */
+    .t-head { font-size: 1.1rem; font-weight: 650; margin: 2.25rem 0 .75rem; }
+    .t-sub { font-family: var(--sans); font-weight: 600; font-size: .95rem; margin: 0; }
+    .t-note { font-size: .92rem; color: var(--muted); margin: .6rem 0 0; }
+    .t-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; align-items: start; }
+    .t-grid ul { margin: 0 0 1rem; padding-left: 1.1rem; }
+    .t-grid li { margin-bottom: .45rem; }
+    .t-grid p { margin: 0 0 1rem; }
+    code { font-family: var(--mono); font-size: .86em; }
+
+    .arch { font-family: var(--sans); }
+    .arch-group { border: 1px solid var(--rule); border-radius: 6px; background: var(--card); padding: 1rem 1.1rem 1.1rem; }
+    .arch-label { margin: 0 0 .8rem; font-size: .88rem; color: var(--muted); }
+    .arch-row { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.6rem; }
+    .node { position: relative; border: 1px solid var(--rule); border-top: 3px solid var(--cobalt); border-radius: 4px; background: var(--paper); padding: .7rem .8rem .8rem; display: flex; flex-direction: column; gap: .25rem; }
+    .node + .node::before { content: ""; position: absolute; left: -1.45rem; top: 50%; width: 1.1rem; height: 1.5px; background: var(--cobalt); }
+    .node + .node::after { content: ""; position: absolute; left: -.5rem; top: calc(50% - 4px); border: 4.5px solid transparent; border-left: 6px solid var(--cobalt); border-right: 0; }
+    .node b { font-weight: 600; font-size: .95rem; }
+    .node .tool { font-family: var(--mono); font-size: .76rem; color: var(--cobalt); }
+    .node .what { font-family: var(--serif); font-size: .86rem; color: var(--muted); line-height: 1.4; }
+    .node.serve { border-top-color: var(--pass); }
+    .arch-contract { margin: .9rem 0 0; padding: .6rem .8rem; border: 1px dashed var(--rule); border-radius: 4px; font-family: var(--serif); font-size: .9rem; color: var(--muted); }
+    .arch-step { margin: 0; padding: .55rem 0 .55rem 1.6rem; position: relative; font-size: .82rem; color: var(--muted); }
+    .arch-step::before { content: ""; position: absolute; left: .6rem; top: 0; bottom: 0; width: 1.5px; background: var(--cobalt); }
+    .arch-step::after { content: ""; position: absolute; left: calc(.6rem - 3.75px); bottom: 0; border: 4.5px solid transparent; border-top: 6px solid var(--cobalt); border-bottom: 0; }
+
+    .ex-label { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .6rem; }
+    .tscroll { overflow-x: auto; }
+    .t-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: .88rem; background: var(--card); border: 1px solid var(--rule); }
+    .t-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: .8rem; padding: .5rem .7rem; border-bottom: 1px solid var(--rule); background: var(--paper); white-space: nowrap; }
+    .t-table td { padding: .45rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .t-table tr:last-child td { border-bottom: 0; }
+    .t-table td:first-child { white-space: nowrap; }
+    .t-table.bus td:nth-child(n+3) { text-align: center; color: var(--cobalt); }
+    .t-table.bus th:nth-child(n+3) { text-align: center; }
+
+    .layers { margin: 0; display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .55rem 1rem; }
+    .layers dt { font-family: var(--sans); font-weight: 600; }
+    .layers dd { margin: 0; }
+
+    .lineage-shot { margin: 2.5rem 0 0; }
+    .lineage-shot img { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--card); }
+
+    @media (max-width: 860px) {
+      .dash-frame { display: none; }
+      .dash-open { display: flex; }
+      .dash-link { display: none; }
+      .dash-open .wide-only { display: none; }
+      .dash-open .small-only { display: inline; }
+      .pages { grid-template-columns: minmax(0, 1fr); }
+      .t-grid { grid-template-columns: minmax(0, 1fr); }
+      .arch-row { grid-auto-flow: row; gap: 1.4rem; }
+      .node + .node::before { left: 1.2rem; top: -1.3rem; width: 1.5px; height: 1rem; }
+      .node + .node::after { left: calc(1.2rem - 3.75px); top: -.45rem; border: 4.5px solid transparent; border-top: 6px solid var(--cobalt); border-bottom: 0; }
+      .layers { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+      .layers dd { margin-bottom: .6rem; }
+      .asof input { width: 9rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="wrap site-head">
+  <a class="home" href="../../">Aung Seth Pai</a>
+  <nav aria-label="Main">
+    <a href="../../work/">Work</a>
+    <a href="../../for-business/">For business</a>
+    <button type="button" class="nav-btn" data-contact>Contact</button>
+    <button type="button" class="theme-toggle" aria-label="Switch to dark mode"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </nav>
+</header>
+
+<main>
+
+  <section class="wrap proj-intro" aria-labelledby="title">
+    <p class="proj-kind">Analytics engineering</p>
+    <h1 class="page-title" id="title">E-commerce analytics pipeline</h1>
+    <p class="page-lead">A pipeline that turns a shop's constantly changing order data into sales numbers you can trust, from raw data to dashboard.</p>
+    <div class="link-row" style="margin-top:1.75rem">
+      <a class="btn primary" href="#dashboard">Try the dashboard</a>
+      <a class="btn" href="https://github.com/Aung-Seth-Pai/ecommerce-analytics-pipeline">Code on GitHub</a>
+    </div>
+  </section>
+
+  <section class="wrap block" aria-labelledby="problem">
+    <h2 class="sec-title" id="problem">The problem</h2>
+    <div class="prose">
+      <p>An online shop's data never sits still. Orders ship days later, customers send items back, and records get corrected. A sales report run on Monday and the same report run on Friday can disagree. So we need a solution that keeps our numbers accurate even as the underlying data changes.</p>
+      <p>This project shows how to report sales that stay right while the data keeps changing underneath. It uses Google's public TheLook e-commerce dataset, replayed one day at a time, so new orders and changes arrive the way they would from a live shop.</p>
+    </div>
+  </section>
+
+  <section class="wrap block" id="dashboard" aria-labelledby="dash-title">
+    <h2 class="sec-title" id="dash-title">Try the dashboard</h2>
+    <p class="sec-lead">Four pages: performance, operations, acquisition and finance. Everything comes from the tested tables described below. Change the period with the date control at the top right of each page.</p>
+    <div class="dash-frame" id="dash-frame"></div>
+    <div class="dash-open">
+      <p><span class="wide-only">Four interactive pages in Data Studio, opening in a new tab.</span><span class="small-only">The dashboard is built for a larger screen. It opens in Data Studio in a new tab.</span></p>
+      <a class="btn primary" href="https://datastudio.google.com/reporting/d6868a15-0562-41e3-a816-f83315099fa3">Open the dashboard</a>
+    </div>
+    <p class="dash-link"><a href="https://datastudio.google.com/reporting/d6868a15-0562-41e3-a816-f83315099fa3">Open the full dashboard in Data Studio</a></p>
+
+    <h3 style="font-size:1.1rem;font-weight:650;margin:2.25rem 0 0">What each page answers</h3>
+    <div class="pages">
+      <div>
+        <h4>Performance overview</h4>
+        <p>How the shop is doing against the previous period: net sales, GMV, gross profit and margin, orders, average order value, basket size, cancellations, returns and delivery time. What drove each month's sales (orders, basket size, item price, repeat customers), first versus repeat orders, and which categories bring sales and margin.</p>
+      </div>
+      <div>
+        <h4>Operations and fulfilment</h4>
+        <p>How long orders take to ship, travel and arrive; how cancellation and return rates move over time; and each distribution center's share of sales and average shipping distance.</p>
+      </div>
+      <div>
+        <h4>Acquisition and funnel</h4>
+        <p>Which traffic sources bring sessions, how each source moves visitors from product page to cart to purchase, and which sign-up sources bring the most sales.</p>
+      </div>
+      <div>
+        <h4>Finance</h4>
+        <p>Gross sales, refunds, net sales on the date money moved, and the refund rate; and a month-by-month comparison of sales counted by payment date against sales counted by order date.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap block" aria-labelledby="how">
+    <h2 class="sec-title" id="how">How it works</h2>
+    <ol class="flow">
+      <li><b>A frozen copy of the shop's data,</b> so every result can be repeated.</li>
+      <li><b>One batch per day</b> of new and changed orders, customers and products.</li>
+      <li><b>Loaded into BigQuery as it arrives,</b> never edited, so nothing is lost.</li>
+      <li><b>Cleaned:</b> types fixed, money stored exactly, and repeats from a re-run load removed.</li>
+      <li><b>Current state:</b> the latest version of every order, customer and product.</li>
+      <li><b>Reporting tables</b> shaped around the questions the business asks, tested at every step.</li>
+      <li><b>The dashboard</b> reads only from those tested tables.</li>
+    </ol>
+
+    <div class="explorer" id="explorer" hidden>
+      <div class="ex-head">
+        <h3>Two ways to count sales</h3>
+      </div>
+      <p class="ex-text">When an item is returned weeks after it was sold, which month loses the money? Counting by order date gives each month's true performance, but past months keep changing as returns arrive. Counting by the date money moved gives figures that never change once a month closes. The pipeline keeps both, and a test proves they add up to the same total. The dashboard's Finance page compares the two month by month; this chart shows how the order-date figures shift as returns come in.</p>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Count sales by">
+          <button type="button" data-view="order" aria-pressed="true">By order date</button>
+          <button type="button" data-view="money" aria-pressed="false">By date money moved</button>
+        </div>
+        <label class="asof">As at <input type="range" id="asof" min="0" max="0" step="1" value="0"> <output id="asof-out"></output></label>
+        <button type="button" class="play" id="play">Step through the year</button>
+      </div>
+      <div id="chart"></div>
+      <div class="legend"><span><i style="background:var(--cobalt)"></i>Net sales as at the selected date</span><span><i style="background:var(--card);border:1.5px dashed var(--flag)"></i>One month earlier</span></div>
+      <p class="note" id="explain" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="wrap block" aria-labelledby="tech-title">
+    <h2 class="sec-title" id="tech-title">For technical readers</h2>
+    <p class="sec-lead">Python, uv, DuckDB and Parquet for landing the data; BigQuery and dbt for modelling; Data Studio for the dashboard. No key files: local runs use Application Default Credentials with service-account impersonation.</p>
+
+    <h3 class="t-head">Architecture</h3>
+    <div class="arch">
+      <div class="arch-group">
+        <p class="arch-label">Landing, in Python</p>
+        <ol class="arch-row">
+          <li class="node"><b>Snapshot</b><span class="tool">DuckDB</span><span class="what">A frozen copy of the public dataset, which Google regenerates daily</span></li>
+          <li class="node"><b>Simulator and runner</b><span class="tool">Python</span><span class="what">Rebuilds each day's changes and writes one batch per day</span></li>
+          <li class="node"><b>Landing zone</b><span class="tool">Parquet</span><span class="what">One folder per batch, one file per table, published only when complete</span></li>
+          <li class="node"><b>Loader</b><span class="tool">Python</span><span class="what">Appends each batch to raw and records it as loaded</span></li>
+        </ol>
+        <p class="arch-contract">The runner and the loader never call each other. They share only the format of the landed files, defined once in a landing contract, so either side can be replaced on its own. The landed files are the system of record: if warehouse tables are lost or expire, raw is reloaded from them.</p>
+      </div>
+      <p class="arch-step" aria-hidden="true">loads into</p>
+      <div class="arch-group">
+        <p class="arch-label">Modelling, in BigQuery with dbt</p>
+        <ol class="arch-row">
+          <li class="node"><b>Raw</b><span class="tool">BigQuery</span><span class="what">Every delivered version of every row, never edited</span></li>
+          <li class="node"><b>Staging</b><span class="tool">dbt views</span><span class="what">One row per key per batch: reload copies removed, types fixed, money exact</span></li>
+          <li class="node"><b>Intermediate</b><span class="tool">dbt views</span><span class="what">The current state of every entity, plus the joins the marts need</span></li>
+          <li class="node"><b>Marts</b><span class="tool">dbt tables</span><span class="what">A Kimball star schema: 4 dimensions and 6 facts</span></li>
+          <li class="node serve"><b>Dashboard</b><span class="tool">Data Studio</span><span class="what">Reads the marts only</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <h3 class="t-head">Change data, like a CDC feed</h3>
+    <div class="t-grid">
+      <div>
+        <p>The source keeps only each order's final state, so the simulator rebuilds what the shop's systems would have sent on each day. It hides every timestamp that hadn't happened yet, works out the status from what's left, and emits one row for each record that changed that day, with change-data-capture metadata:</p>
+        <ul>
+          <li><code>_op</code>: <code>I</code> the first time a row appears, <code>U</code> after that</li>
+          <li><code>_source_updated_at</code>: when the change happened at the source</li>
+          <li><code>_seq</code>: a stable order within the batch</li>
+        </ul>
+        <p>Each batch is built from the snapshot alone, so any day can be rebuilt on its own and every run gives the same result. Deletes aren't emitted yet; the models downstream already keep them as flagged tombstones.</p>
+      </div>
+      <div>
+        <div class="ex-label"><span class="t-sub">One order across three daily batches</span><span class="tag">Example</span></div>
+        <div class="tscroll">
+          <table class="t-table">
+            <thead><tr><th>batch</th><th>order_id</th><th>status</th><th>_op</th><th>_source_updated_at</th></tr></thead>
+            <tbody>
+              <tr><td>3 Mar</td><td>1042</td><td>Processing</td><td>I</td><td>03-03 09:14</td></tr>
+              <tr><td>4 Mar</td><td>1042</td><td>Shipped</td><td>U</td><td>04-03 16:02</td></tr>
+              <tr><td>7 Mar</td><td>1042</td><td>Complete</td><td>U</td><td>07-03 11:40</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="t-note">Raw keeps all three versions. The current-state models pick the latest by <code>_source_updated_at</code>, then batch, then <code>_seq</code>, never by load time, because a rerun of an old batch gets a newer load time.</p>
+      </div>
+    </div>
+
+    <h3 class="t-head">Data model: a Kimball star schema</h3>
+    <div class="t-grid">
+      <div>
+        <dl class="layers">
+          <dt>Sources</dt><dd>Raw tables plus the record of fully loaded batches. Freshness is checked here.</dd>
+          <dt>Staging</dt><dd>One row per key per batch, finished batches only.</dd>
+          <dt>Intermediate</dt><dd>Latest version per key (Type 1), built by one macro for all six entities, plus enriched orders and per-user roll-ups.</dd>
+          <dt>Marts</dt><dd>Four conformed dimensions (date, users, products, distribution centers), Type 1 with natural keys, and six facts.</dd>
+        </dl>
+      </div>
+      <div>
+        <div class="tscroll">
+          <table class="t-table">
+            <thead><tr><th>Fact</th><th>Type</th><th>One row per</th></tr></thead>
+            <tbody>
+              <tr><td><code>fct_order_items</code></td><td>Transaction</td><td>order item</td></tr>
+              <tr><td><code>fct_sales_movements</code></td><td>Transaction (ledger)</td><td>sale or return of an item</td></tr>
+              <tr><td><code>fct_orders</code></td><td>Accumulating snapshot</td><td>order, with its milestones</td></tr>
+              <tr><td><code>fct_sessions</code></td><td>Accumulating snapshot</td><td>website session</td></tr>
+              <tr><td><code>fct_user_summary</code></td><td>Aggregate</td><td>user</td></tr>
+              <tr><td><code>fct_events</code></td><td>Factless</td><td>website event</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <p class="t-sub" style="margin-top:2rem">Bus matrix: which dimensions each fact joins to</p>
+    <div class="tscroll">
+      <table class="t-table bus">
+        <thead><tr><th>Fact</th><th>Date (roles)</th><th>Users</th><th>Products</th><th>Distribution centers</th></tr></thead>
+        <tbody>
+          <tr><td><code>fct_order_items</code></td><td>ordered, shipped, delivered, returned</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td><code>fct_sales_movements</code></td><td>movement</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td><code>fct_orders</code></td><td>ordered, shipped, delivered, returned</td><td>✓</td><td></td><td></td></tr>
+          <tr><td><code>fct_user_summary</code></td><td></td><td>✓</td><td></td><td></td></tr>
+          <tr><td><code>fct_events</code></td><td>event</td><td>✓*</td><td>✓*</td><td></td></tr>
+          <tr><td><code>fct_sessions</code></td><td>session</td><td>✓*</td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="t-note">* Empty for anonymous visitors; only product views carry a product. <code>dim_date</code> plays several roles, <code>order_id</code> stays on the item-level facts as a degenerate dimension, and the marts hold no personal data.</p>
+
+    <div class="t-grid" style="margin-top:2.5rem">
+      <div>
+        <h3 class="t-head">Decisions that keep the numbers right</h3>
+        <ul>
+          <li>Current state is rebuilt from a change log, picking each record's latest version by when it changed at the source, never by load time.</li>
+          <li>Loads are append-only and may repeat; staging keeps exactly one copy per record and batch.</li>
+          <li>Money is stored as exact decimals, with GMV, net sales and gross profit defined once.</li>
+          <li>Return rate and delivery time count only orders old enough for the outcome to be known, measured against the end of the loaded data.</li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="t-head">How it's tested</h3>
+        <ul>
+          <li>Python unit tests cover the simulator, the landing contract and the loader, including reruns and failures.</li>
+          <li>dbt tests at every layer: keys and freshness on sources, grain and business rules in staging, lifecycle rules in the intermediate layer, relationships in the marts.</li>
+          <li>A reconciliation chain checks that totals agree from joined order items to the item fact, the order fact and the customer summary. Separate checks tie the item fact to the sales ledger, and page events to sessions.</li>
+        </ul>
+        <h3 class="t-head" style="margin-top:1.5rem">What's next</h3>
+        <ul>
+          <li>CI/CD with GitHub Actions and separate CI and production datasets.</li>
+          <li>Scheduled runs, late and duplicate batches with a test for each, history-keeping dimensions and incremental models.</li>
+        </ul>
+        <p style="margin-top:1rem"><a href="https://github.com/Aung-Seth-Pai/ecommerce-analytics-pipeline">Read the full README on GitHub</a></p>
+      </div>
+    </div>
+
+    <figure class="lineage-shot">
+      <img src="img/lineage.png" alt="dbt lineage graph from sources through staging and intermediate models to the marts" onerror="this.parentNode.remove()">
+      <figcaption class="t-note">dbt lineage, from sources to marts.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap" aria-label="Next steps">
+    <div class="closing">
+      <div>
+        <h2>Questions about this project?</h2>
+        <p>I'm happy to walk through any part of it.</p>
+      </div>
+      <div class="link-row">
+        <button type="button" class="btn primary" data-contact>Email me</button>
+        <a class="btn" href="../../work/">Back to Work</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer><div class="wrap"><span>© 2026 Aung Seth Pai</span><span><button type="button" class="link-btn" data-contact>Email</button> &nbsp; <a href="https://www.linkedin.com/in/aung-seth-pai">LinkedIn</a> &nbsp; <a href="https://github.com/Aung-Seth-Pai">GitHub</a></span></div></footer>
+
+<script>
+(() => {
+  /* Dashboard embed: paste the Embed URL from Data Studio (File > Embed report > Embed URL).
+     Left empty, the page shows an "Open the dashboard" button instead. */
+  const EMBED_URL = "https://datastudio.google.com:/embed/reporting/d6868a15-0562-41e3-a816-f83315099fa3/page/6KGEG";
+  if (EMBED_URL) {
+    const f = document.createElement("iframe");
+    f.src = EMBED_URL; f.title = "TheLook e-commerce dashboard in Data Studio"; f.loading = "lazy";
+    f.setAttribute("allowfullscreen", "");
+    f.setAttribute("sandbox", "allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    document.getElementById("dash-frame").appendChild(f);
+  } else {
+    document.body.classList.add("no-embed");
+  }
+
+  /* Data for the explorer. The section stays hidden until both files exist. */
+  const REAL = ["data/net_sales_by_order_date.csv", "data/net_sales_by_money_month.csv"];
+  const parse = t => t.trim().split(/\r?\n/).slice(1).map(l => l.split(","));
+  const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.text(); });
+  const load = files => Promise.all(files.map(get));
+
+  const NS = "http://www.w3.org/2000/svg";
+  const C = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
+  const mon = d => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { month: "short" });
+  const monY = d => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  const day = d => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const money = v => "$" + Math.round(v / 1000).toLocaleString("en-US") + "k";
+  const money0 = v => "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
+
+  function start([aText, bText]) {
+    document.getElementById("explorer").hidden = false;
+    const A = parse(aText).map(([a, m, v]) => ({ asOf: a, month: m.slice(0, 10), v: +v }));
+    const B = parse(bText).map(([m, v]) => ({ month: m.slice(0, 10), v: +v }));
+    const asOfs = [...new Set(A.map(r => r.asOf))].sort();
+    const months = [...new Set(A.map(r => r.month).concat(B.map(r => r.month)))].sort();
+    const byA = {}; A.forEach(r => { (byA[r.asOf] ||= {})[r.month] = r.v; });
+    const byB = {}; B.forEach(r => byB[r.month] = r.v);
+    const max = Math.max(...A.map(r => r.v), ...B.map(r => r.v)) * 1.08;
+
+    const slider = document.getElementById("asof"), out = document.getElementById("asof-out");
+    slider.max = asOfs.length - 1; slider.value = asOfs.length - 1;
+    let view = "order", timer = null;
+
+    const values = (i) => {
+      const asOf = asOfs[i];
+      const shown = months.filter(m => m <= asOf);
+      if (view === "order") return shown.map(m => [m, byA[asOf]?.[m]]);
+      return shown.map(m => [m, byB[m]]);
+    };
+
+    function draw() {
+      const i = +slider.value, asOf = asOfs[i];
+      out.textContent = day(asOf);
+      const now = values(i), prev = i > 0 ? Object.fromEntries(values(i - 1)) : {};
+      const w = 720, h = 260, pad = [16, 10, 28, 52], n = months.length;
+      const bw = (w - pad[1] - pad[3]) / n;
+      const Y = v => pad[0] + (h - pad[0] - pad[2]) * (1 - v / max);
+      const box = document.getElementById("chart"); box.innerHTML = "";
+      const s = document.createElementNS(NS, "svg");
+      s.setAttribute("viewBox", `0 0 ${w} ${h}`); s.setAttribute("class", "bars"); s.setAttribute("role", "img");
+      s.setAttribute("aria-label", `Monthly net sales ${view === "order" ? "by order date" : "by date money moved"}, as at ${day(asOf)}`);
+      [0, .5, 1].forEach(t => { const v = max * t; el("line", { x1: pad[3], x2: w - pad[1], y1: Y(v), y2: Y(v), stroke: C("--line") }, s); el("text", { x: pad[3] - 6, y: Y(v) + 4, "text-anchor": "end" }, s, money(v)); });
+      months.forEach((m, k) => { const x = pad[3] + k * bw; el("text", { x: x + bw / 2, y: h - 9, "text-anchor": "middle" }, s, mon(m)); });
+      now.forEach(([m, v]) => {
+        if (v == null) return;
+        const k = months.indexOf(m), x = pad[3] + k * bw + bw * .18, bwi = bw * .64;
+        el("rect", { x, y: Y(v), width: bwi, height: Y(0) - Y(v), fill: C("--cobalt") }, s);
+        const p = prev[m];
+        if (p != null && Math.abs(p - v) > 0.5) el("rect", { x: x - 1, y: Y(p), width: bwi + 2, height: Y(0) - Y(p), fill: "none", stroke: C("--flag"), "stroke-width": 1.5, "stroke-dasharray": "4 3" }, s);
+      });
+      box.appendChild(s);
+
+      const ex = document.getElementById("explain");
+      if (i === 0) { ex.textContent = "Move the date forward to see what changes."; return; }
+      const changed = now.filter(([m, v]) => prev[m] != null && Math.abs(prev[m] - v) > 0.5);
+      if (view === "order") {
+        if (!changed.length) { ex.textContent = "No earlier month changed since the previous month end."; return; }
+        const big = changed.reduce((a, b) => Math.abs(prev[b[0]] - b[1]) > Math.abs(prev[a[0]] - a[1]) ? b : a);
+        ex.textContent = `Since the previous month end, ${changed.length} earlier ${changed.length === 1 ? "month" : "months"} changed. The biggest was ${monY(big[0])}, down ${money0(prev[big[0]] - big[1])}, because items sold then were returned later. Good for judging each month's real performance, but last month's report won't match this one.`;
+      } else {
+        ex.textContent = changed.length
+          ? `${changed.length} closed ${changed.length === 1 ? "month" : "months"} changed, which shouldn't happen. Check the data.`
+          : "Closed months stay exactly as they were; only the new month is added. Returns count in the month the refund was paid. Good for finance and reconciliation.";
+      }
+    }
+
+    document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+      view = b.dataset.view;
+      document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      draw();
+    }));
+    slider.addEventListener("input", () => { clearInterval(timer); draw(); });
+    document.getElementById("play").addEventListener("click", () => {
+      clearInterval(timer); slider.value = 0; draw();
+      timer = setInterval(() => { if (+slider.value >= +slider.max) return clearInterval(timer); slider.value = +slider.value + 1; draw(); }, 900);
+    });
+    document.addEventListener("themechange", draw);
+    draw();
+  }
+
+  load(REAL).then(start).catch(() => {});
+})();
+</script>
+<script src="../../assets/js/site.js"></script>
+</body>
+</html>
