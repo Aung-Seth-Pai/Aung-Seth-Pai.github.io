@@ -95,3 +95,22 @@ document.querySelectorAll('a[href^="http"]').forEach(a => {
     a.rel = "noopener noreferrer";
   }
 });
+
+/* Analytics labels for Umami: it records a click on any element that has data-umami-event. */
+(function () {
+  const page = location.pathname;
+  const tag = (el, name, data) => {
+    el.setAttribute("data-umami-event", name);
+    for (const [k, v] of Object.entries(data)) el.setAttribute("data-umami-event-" + k, v);
+  };
+  document.querySelectorAll("a[href]").forEach(a => {
+    const url = new URL(a.getAttribute("href"), location.href);
+    if (url.pathname.endsWith(".pdf")) tag(a, "cv-download", { page });
+    else if (url.host !== location.host) tag(a, "outbound", { to: url.host + url.pathname.replace(/\/$/, ""), page });
+    else if (a.closest("svg") || a.classList.contains("btn") || a.classList.contains("tile"))
+      tag(a, "cta", { to: url.pathname + url.hash, via: a.closest("svg") ? "stack" : a.classList.contains("tile") ? "tile" : "button", page });
+  });
+  document.querySelectorAll("[data-contact]").forEach(b => tag(b, "contact-open", { page }));
+  const copy = document.querySelector(".cp-copy");
+  if (copy) tag(copy, "copy-email", { page });
+})();
