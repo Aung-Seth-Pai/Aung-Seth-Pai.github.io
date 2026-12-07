@@ -198,7 +198,7 @@
       <li><b>Cleaned:</b> types fixed, money stored exactly, and repeats from a re-run load removed.</li>
       <li><b>Current state:</b> the latest version of every order, customer and product.</li>
       <li><b>Reporting tables</b> shaped around the questions the business asks, tested at every step.</li>
-      <li><b>The dashboard</b> reads only from those tested tables.</li>
+      <li><b>The dashboard</b> reads only from those tested tables, and they change only through a tested deploy.</li>
     </ol>
 
     <div class="explorer" id="explorer" hidden>
@@ -222,7 +222,7 @@
 
   <section class="wrap block" aria-labelledby="tech-title">
     <h2 class="sec-title" id="tech-title">For technical readers</h2>
-    <p class="sec-lead">Python, uv, DuckDB and Parquet for landing the data; BigQuery and dbt for modelling; Data Studio for the dashboard. No key files: local runs use Application Default Credentials with service-account impersonation.</p>
+    <p class="sec-lead">Python, uv, DuckDB and Parquet for landing the data; BigQuery and dbt for modelling; Data Studio for the dashboard; GitHub Actions for CI/CD. No key files anywhere: local runs use Application Default Credentials with service-account impersonation, and GitHub Actions uses workload identity federation.</p>
 
     <h3 class="t-head">Architecture</h3>
     <div class="arch">
@@ -244,7 +244,7 @@
           <li class="node"><b>Staging</b><span class="tool">dbt views</span><span class="what">One row per key per batch: reload copies removed, types fixed, money exact</span></li>
           <li class="node"><b>Intermediate</b><span class="tool">dbt views</span><span class="what">The current state of every entity, plus the joins the marts need</span></li>
           <li class="node"><b>Marts</b><span class="tool">dbt tables</span><span class="what">A Kimball star schema: 4 dimensions and 6 facts</span></li>
-          <li class="node serve"><b>Dashboard</b><span class="tool">Data Studio</span><span class="what">Reads the marts only</span></li>
+          <li class="node serve"><b>Dashboard</b><span class="tool">Data Studio</span><span class="what">Reads the production marts only</span></li>
         </ol>
       </div>
     </div>
@@ -319,6 +319,44 @@
     </div>
     <p class="t-note">* Empty for anonymous visitors; only product views carry a product. <code>dim_date</code> plays several roles, <code>order_id</code> stays on the item-level facts as a degenerate dimension, and the marts hold no personal data.</p>
 
+    <h3 class="t-head">CI/CD and environments</h3>
+    <div class="arch">
+      <div class="arch-group">
+        <p class="arch-label">Every change, through GitHub Actions</p>
+        <ol class="arch-row">
+          <li class="node"><b>Pull request</b><span class="tool">GitHub</span><span class="what">The only way into a protected main branch</span></li>
+          <li class="node"><b>CI</b><span class="tool">pytest + dbt build</span><span class="what">Python tests, then every model built and tested in a CI dataset; both must pass to merge</span></li>
+          <li class="node"><b>Merge to main</b><span class="tool">GitHub</span><span class="what">Starts a deploy; a deploy can also be run by hand after a data refresh</span></li>
+          <li class="node"><b>Deploy</b><span class="tool">dbt build</span><span class="what">Rebuilds and tests every model in production; deploys queue and are never cancelled</span></li>
+          <li class="node serve"><b>Dashboard</b><span class="tool">Data Studio</span><span class="what">Reads production, which changes only through a deploy</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="t-grid" style="margin-top:1.5rem">
+      <div>
+        <div class="tscroll">
+          <table class="t-table">
+            <thead><tr><th>Dataset</th><th>Built by</th><th>When</th></tr></thead>
+            <tbody>
+              <tr><td><code>ecommerce_dev</code></td><td>Me, locally</td><td>Whenever I run <code>dbt build</code></td></tr>
+              <tr><td><code>ecommerce_ci</code></td><td>The CI workflow</td><td>Every pull request</td></tr>
+              <tr><td><code>ecommerce_prod</code></td><td>The Deploy workflow</td><td>Every merge to main, and on demand</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="t-note">All three are built from the same raw data, so a change behaves the same in every environment.</p>
+      </div>
+      <div>
+        <ul>
+          <li>No stored keys: separate service accounts for CI and production. The CI account can write only to the CI dataset, and the production account can be used only from main.</li>
+          <li>Jobs start with no permissions and ask only for what they need; third-party actions are pinned to exact commits.</li>
+          <li>dbt is pinned in the lockfile, so local runs, CI and deploys use the same version, and every build runs dbt's strict static analysis first.</li>
+          <li>The public source is regenerated daily rather than extended, so new data arrives as a full refresh about once a month, followed by a deploy.</li>
+        </ul>
+      </div>
+    </div>
+
     <div class="t-grid" style="margin-top:2.5rem">
       <div>
         <h3 class="t-head">Decisions that keep the numbers right</h3>
@@ -335,11 +373,13 @@
           <li>Python unit tests cover the simulator, the landing contract and the loader, including reruns and failures.</li>
           <li>dbt tests at every layer: keys and freshness on sources, grain and business rules in staging, lifecycle rules in the intermediate layer, relationships in the marts.</li>
           <li>A reconciliation chain checks that totals agree from joined order items to the item fact, the order fact and the customer summary. Separate checks tie the item fact to the sales ledger, and page events to sessions.</li>
+          <li>All of it runs on every pull request, and again on every deploy to production.</li>
         </ul>
         <h3 class="t-head" style="margin-top:1.5rem">What's next</h3>
         <ul>
-          <li>CI/CD with GitHub Actions and separate CI and production datasets.</li>
-          <li>Scheduled runs, late and duplicate batches with a test for each, history-keeping dimensions and incremental models.</li>
+          <li>Incremental models with partitioning and clustering, with spending guardrails.</li>
+          <li>History models for status changes and deletes, and new simulated days so the pipeline can run on a schedule.</li>
+          <li>Messy reality: late, duplicate and missing batches, schema drift and dirty values, each with a test.</li>
         </ul>
         <p style="margin-top:1rem"><a href="https://github.com/Aung-Seth-Pai/ecommerce-analytics-pipeline">Read the full README on GitHub</a></p>
       </div>
